@@ -6,7 +6,7 @@
  *
  * 같은 재료가 여러 날 동일한 양(같은 amountType/Value/Unit/Text)으로 등장하면 한 줄로 합치고,
  * 서로 다른 양으로 등장하면 날짜별로 줄을 나눠서 보여줍니다.
- * EXACT + 같은 단위인 항목들은 합계도 함께 계산합니다.
+ * EXACT + 같은 단위인 항목들은 합계도 함께 계산합니다(줄의 양 × 그 줄에 묶인 날짜 수).
  */
 import { ingredientTypeRank } from './ingredientTypeOrder'
 
@@ -62,8 +62,12 @@ export function aggregateIngredients(selectedDays, menuInfos) {
     if (exactLines.length === lineList.length && exactLines.length > 0) {
       const units = new Set(exactLines.map((l) => l.amountUnit))
       if (units.size === 1) {
-        const sum = exactLines.reduce((acc, l) => acc + l.amountValue, 0)
-        totalLabel = `${sum}${exactLines[0].amountUnit}`
+        // 같은 양이 여러 날 나오면 한 줄로 합쳐져 있으므로(예: 100g (1일차, 3일차)),
+        // 줄의 양 × 그 줄에 묶인 날짜 수로 더해야 실제 필요한 총량이 된다.
+        const sum = exactLines.reduce((acc, l) => acc + l.amountValue * l.days.size, 0)
+        // 소수 양(0.5 등)을 곱하다 생기는 부동소수점 오차(0.30000000000000004)를 정리
+        const rounded = Math.round(sum * 100) / 100
+        totalLabel = `${rounded}${exactLines[0].amountUnit}`
       }
     }
 
