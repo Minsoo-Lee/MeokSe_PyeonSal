@@ -39,3 +39,7 @@ docker/thumbnails/*
 .idea/
 .vscode/
 *.iml
+
+# ==== backup ====
+backup/
+*.sql
