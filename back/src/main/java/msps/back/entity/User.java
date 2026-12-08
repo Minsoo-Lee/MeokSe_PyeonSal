@@ -52,4 +52,9 @@ public class User extends TimeBaseEntity {
         this.name = name;
         this.nicknameSet = true;
     }
+
+    public Long assignProject(Project project) {
+        this.project = project;
+        return project.getId();
+    }
 }
