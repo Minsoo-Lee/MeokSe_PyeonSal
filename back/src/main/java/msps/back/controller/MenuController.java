@@ -50,19 +50,19 @@ public class MenuController {
     }
 
     @PostMapping("/{id}/check")
-    public AddCheckResponse addCheck(
+    public CheckAddResponse addCheck(
             @PathVariable Long id,
             @AuthenticationPrincipal User user) {
         boolean checked = menuService.addCheck(id, user.getId());
-        return new AddCheckResponse(checked);
+        return new CheckAddResponse(checked);
     }
 
     @PostMapping("/{id}/favorite")
-    public AddFavoriteResponse addFavorite(
+    public FavoriteAddResponse addFavorite(
             @PathVariable Long id,
             @AuthenticationPrincipal User user) {
         boolean favorite = menuService.addFavorite(id, user.getId());
-        return new AddFavoriteResponse(favorite);
+        return new FavoriteAddResponse(favorite);
     }
 
     @GetMapping("/favorites")
