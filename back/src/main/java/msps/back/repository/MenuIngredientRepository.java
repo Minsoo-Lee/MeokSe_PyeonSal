@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface MenuIngredientRepository extends JpaRepository<MenuIngredient, Long> {
@@ -14,8 +13,7 @@ public interface MenuIngredientRepository extends JpaRepository<MenuIngredient, 
     @Query("select mi " +
             "from MenuIngredient mi " +
             "join fetch mi.ingredient " +
-            "where mi.menu.id " +
-            "in :menuIds")
+            "where mi.menu.id in :menuIds")
     List<MenuIngredient> findByMenuIdsWithIngredient(List<Long> menuIds);
 
     @Query("select mi " +
@@ -27,6 +25,7 @@ public interface MenuIngredientRepository extends JpaRepository<MenuIngredient, 
     @Query("select mi " +
             "from MenuIngredient mi " +
             "join fetch mi.menu " +
-            "join fetch mi.ingredient")
-    List<MenuIngredient> findAllWithMenuAndIngredient();
+            "join fetch mi.ingredient " +
+            "where mi.menu.project.id = :projectId")
+    List<MenuIngredient> findAllWithMenuAndIngredient(Long projectId);
 }

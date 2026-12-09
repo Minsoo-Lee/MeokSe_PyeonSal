@@ -19,8 +19,6 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
             "and c.menu.id = :menuId")
     String findContentByUserIdAndMenuId(Long userId, Long menuId);
 
-    List<Comment> findCommentByUserAndMenu(User user, Menu menu);
-
     Optional<Comment> findByUserIdAndMenuId(Long userId, Long menuId);
 
     List<Comment> findByUserIdAndMenuIdIn(Long userId, List<Long> menuIds);

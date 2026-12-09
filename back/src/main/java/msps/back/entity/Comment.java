@@ -3,6 +3,8 @@ package msps.back.entity;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
+import msps.back.entity.base.CreatedTimeBaseEntity;
+import msps.back.entity.base.TimeBaseEntity;
 
 @Entity
 @Getter
@@ -12,7 +14,7 @@ import lombok.Getter;
                         columnNames = {"menu_id", "user_id"}
                 )
 )
-public class Comment {
+public class Comment extends CreatedTimeBaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

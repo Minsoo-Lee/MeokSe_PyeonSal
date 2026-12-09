@@ -34,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             Long userId = jwtService.parseUserId(token);
 
             if (userId != null) {
-                userRepository.findById(userId).ifPresent(user -> {
+                userRepository.findWithProjectById(userId).ifPresent(user -> {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(user, null, List.of());
                     SecurityContextHolder.getContext().setAuthentication(authentication);

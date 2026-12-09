@@ -57,4 +57,8 @@ public class User extends TimeBaseEntity {
         this.project = project;
         return project.getId();
     }
+
+    public Long getProjectId() {
+        return this.project == null ? null : this.project.getId();
+    }
 }

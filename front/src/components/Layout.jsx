@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import ProjectSwitcher from './ProjectSwitcher'
 import UpdateBanner from './UpdateBanner'
 
 const navLinkClass = ({ isActive }) =>
@@ -18,17 +19,15 @@ export default function Layout() {
       <header className="border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           {/* 윗줄: 서비스 이름 / 현재 프로젝트 / 로그아웃 */}
-          <div className="flex items-center gap-3 py-3">
+          <div className="relative flex items-center gap-3 py-3">
             <Link to="/" className="shrink-0 transition hover:opacity-80">
               <p className="text-lg font-semibold leading-tight text-stone-900">먹세편살</p>
               <p className="text-xs text-stone-500">비공식 팬 페이지</p>
             </Link>
 
-            {/* 현재 프로젝트 이름 (프로젝트 선택 기능이 붙으면 /auth/me의 project.name이 채워짐).
-                값이 없어도 자리는 유지해서 로그아웃 버튼이 항상 오른쪽에 붙게 한다. */}
-            <p className="min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold text-orange-600">
-              {user?.project?.name}
-            </p>
+            {/* 현재 프로젝트 이름. 누르면 프로젝트 목록이 펼쳐져서 바로 바꿀 수 있다.
+                가운데 칸이 flex-1이라 로그아웃 버튼은 항상 오른쪽에 붙는다. */}
+            <ProjectSwitcher />
 
             {user && (
               <button
@@ -62,7 +61,9 @@ export default function Layout() {
       <UpdateBanner />
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-        <Outlet />
+        {/* 프로젝트가 바뀌면 key가 바뀌어 페이지가 새로 마운트되므로, 각 페이지가 새 프로젝트의
+            데이터를 다시 불러온다. */}
+        <Outlet key={user?.project?.projectId ?? 'none'} />
       </main>
 
       {/* 유튜버(먹세편살)와의 협의에 따라, 이용자가 공식 사이트로 착각하지 않도록 항상 표기한다. */}

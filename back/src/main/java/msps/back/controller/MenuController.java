@@ -29,7 +29,7 @@ public class MenuController {
             @RequestParam(defaultValue = "8") int limit,
             @AuthenticationPrincipal User user) {
         log.info("[getDailyMenus]");
-        return menuService.getMenuInfos(page, limit, user.getId());
+        return menuService.getMenuInfos(page, limit, user.getId(), user.getProjectId());
     }
 
     @GetMapping("/{id}")
@@ -38,7 +38,7 @@ public class MenuController {
             @AuthenticationPrincipal User user
     ) {
         log.info("[Controller] menuId = {}", id);
-        return menuService.getMenuDetail(user.getId(), id);
+        return menuService.getMenuDetail(user.getId(), id, user.getProjectId());
     }
 
     @GetMapping("/ingredients")
@@ -46,14 +46,14 @@ public class MenuController {
             @AuthenticationPrincipal User user
     ) {
         log.info("[getAllMenuIngredients]");
-        return menuService.getAllData(user.getId());
+        return menuService.getAllData(user.getId(), user.getProjectId());
     }
 
     @PostMapping("/{id}/check")
     public CheckAddResponse addCheck(
             @PathVariable Long id,
             @AuthenticationPrincipal User user) {
-        boolean checked = menuService.addCheck(id, user.getId());
+        boolean checked = menuService.addCheck(id, user.getId(), user.getProjectId());
         return new CheckAddResponse(checked);
     }
 
@@ -61,7 +61,7 @@ public class MenuController {
     public FavoriteAddResponse addFavorite(
             @PathVariable Long id,
             @AuthenticationPrincipal User user) {
-        boolean favorite = menuService.addFavorite(id, user.getId());
+        boolean favorite = menuService.addFavorite(id, user.getId(), user.getProjectId());
         return new FavoriteAddResponse(favorite);
     }
 
@@ -70,7 +70,7 @@ public class MenuController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "8") int limit,
             @AuthenticationPrincipal User user) {
-        return menuService.getFavoriteMenuInfos(page, limit, user.getId());
+        return menuService.getFavoriteMenuInfos(page, limit, user.getId(), user.getProjectId());
     }
 
     @GetMapping("/{id}/comment")
@@ -78,7 +78,7 @@ public class MenuController {
             @PathVariable("id") Long menuId,
             @AuthenticationPrincipal User user
     ) {
-        return commentService.getComment(user.getId(), menuId);
+        return commentService.getComment(user.getId(), menuId, user.getProjectId());
     }
 
     @PostMapping("/{id}/comment")
@@ -86,7 +86,7 @@ public class MenuController {
             @PathVariable("id") Long menuId,
             @Valid @RequestBody CommentSaveRequest dto,
             @AuthenticationPrincipal User user) {
-        return commentService.updateComment(user.getId(), menuId, dto.content());
+        return commentService.updateComment(user.getId(), menuId, dto.content(), user.getProjectId());
     }
 
     @DeleteMapping("/{id}/comment")
@@ -94,6 +94,6 @@ public class MenuController {
     public void deleteComment(
             @PathVariable("id") Long menuId,
             @AuthenticationPrincipal User user) {
-        commentService.deleteComment(user.getId(), menuId);
+        commentService.deleteComment(user.getId(), menuId, user.getProjectId());
     }
 }
