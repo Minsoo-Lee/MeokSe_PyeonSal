@@ -66,15 +66,24 @@ public class MenuService {
         return new DailyGetResponse(menuInfos, (int) menuPage.getTotalElements());
     }
 
+    private static final List<String> TYPE_ORDER = List.of("육류", "해산물", "채소", "곡류", "기타", "양념");
+
+    private static int typeRank(String type) {
+        int idx = TYPE_ORDER.indexOf(type);
+        return idx == -1 ? TYPE_ORDER.size() : idx;
+    }
+
     private static @NonNull Map<Long, List<String>> getIngredientNamesByMenuId(List<MenuIngredient> ingredients) {
-        // menu_id별로 묶고, 양념 제외하고, 이름만 뽑기
-        Map<Long, List<String>> ingredientNamesByMenuId = ingredients.stream()
+        // menu_id별로 묶고, 양념 제외하고, 상세 페이지와 같은 순서(종류 순 → 이름 가나다순)로 이름만 뽑기
+        return ingredients.stream()
                 .filter(mi -> !"양념".equals(mi.getIngredient().getType()))
+                .sorted(Comparator
+                        .comparingInt((MenuIngredient mi) -> typeRank(mi.getIngredient().getType()))
+                        .thenComparing(mi -> mi.getIngredient().getName()))
                 .collect(Collectors.groupingBy(
                         mi -> mi.getMenu().getId(),
                         Collectors.mapping(mi -> mi.getIngredient().getName(), Collectors.toList())
                 ));
-        return ingredientNamesByMenuId;
     }
 
     public DailyDetailGetResponse getMenuDetail(Long userId, Long menuId, Long projectId) {
