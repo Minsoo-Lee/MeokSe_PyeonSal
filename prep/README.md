@@ -91,11 +91,16 @@ python extract.py --limit 3  # 테스트로 3개만 처리
 ### 3단계 — 적재 (load.py)
 
 ```bash
-python load.py data/extracted/extracted_20260821_120000.json
+python load.py data/extracted/extracted_20260821_120000.json --project-id 1
 ```
 
+- `--project-id`는 필수입니다. 메뉴를 넣을 프로젝트의 ID(`project.project_id`)를 지정하세요
+  (1 = 10만원으로 한 달 살기, 2 = 30만원으로 두 달 살기).
+
 - 검수된 JSON을 운영 DB(`.env`의 `DB_*`)에 직접 INSERT 합니다.
-  - `menu.day`가 이미 존재하면 건너뜁니다 (덮어쓰지 않음).
+  - 같은 프로젝트에 `day`가 이미 존재하면 건너뜁니다 (덮어쓰지 않음). 다른 프로젝트에 같은 `day`가
+    있어도 상관없습니다.
+  - `menu_id`는 DB가 자동으로 채번합니다 (프로젝트가 여러 개라 `day`와 같게 넣을 수 없음).
   - `ingredient`는 이름 기준으로 중복 제거합니다 (이미 있으면 재사용).
   - `menu_ingredient`는 `INSERT IGNORE`로 넣어서, 같은 스크립트를 다시 돌려도 중복 삽입되지
     않습니다.
@@ -106,9 +111,34 @@ python load.py data/extracted/extracted_20260821_120000.json
 - `needs_review: true`인 항목은 기본적으로 건너뜁니다. 확인 후 강제로 넣으려면 `--force` 옵션을
   사용하세요.
 
+## 썸네일
+
+별도로 실행하는 단계는 없습니다. `load.py`가 메뉴를 **새로 INSERT 할 때마다** 그 영상의 썸네일을
+유튜브 CDN(`img.youtube.com/vi/{video_id}/...`)에서 내려받아 프로젝트별 폴더인 레포 루트의
+`docker/thumbnails/{project_id}/{video_id}.jpg`로 저장합니다 (`--project-id`로 지정한 프로젝트).
+
+- 화질 좋은 순서(`maxresdefault` → `sddefault` → `hqdefault`)로 시도하고, 유튜브가 해상도가
+  없을 때 내려주는 작은 회색 placeholder 이미지는 걸러냅니다.
+- 이미 파일이 있으면 다시 받지 않습니다. 다운로드에 실패해도 메뉴 적재는 계속 진행되고 경고만
+  출력됩니다 (프론트에서 이미지만 안 뜸).
+- 건너뛴 메뉴(이미 존재하는 day 등)는 썸네일도 받지 않습니다.
+- 이 폴더는 `front/docker-compose.yml`이 nginx 컨테이너에 마운트해서
+  `/thumbnails/{project_id}/{video_id}.jpg`로 서빙합니다. 프론트는 현재 프로젝트의 ID를 이 주소에
+  붙여서 요청합니다. 서버에 반영하려면 이 폴더의 새 파일들도 서버로 옮겨야 합니다.
+
+DB에 이미 들어간 메뉴의 썸네일만 따로 채우려면 (예: 썸네일 기능이 생기기 전에 적재한 메뉴),
+프로젝트 ID와 그 프로젝트의 JSON 파일을 지정합니다:
+
+```bash
+python backfill_thumbnails.py --project-id 1 data/extracted/100k1Month.json
+```
+
+JSON에 있는 `video_id` 중 해당 프로젝트 폴더에 없는 것만 받습니다. DB에는 접속하지 않으니 여러 번
+실행해도 안전합니다.
+
 ## 전제 조건 / DB 쪽에 미리 걸어둬야 하는 제약
 
-- `menu.day` UNIQUE
+- `menu (project_id, day)` UNIQUE (`uk_menu_project_day`)
 - `menu_ingredient (menu_id, ingredient_id)` UNIQUE
 
 이 두 제약이 없으면 스크립트를 여러 번 실행했을 때 중복 데이터가 쌓일 수 있습니다.
