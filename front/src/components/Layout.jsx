@@ -41,7 +41,7 @@ export default function Layout() {
           </div>
 
           {/* 아랫줄: 메뉴 탭 */}
-          <nav className="-mx-3 flex items-center gap-1 overflow-x-auto border-t border-stone-200 py-2 sm:gap-2">
+          <nav className="-mx-3 flex items-center justify-center-safe gap-5 overflow-x-auto border-t border-stone-200 py-2 sm:gap-8">
             <NavLink to="/" end className={navLinkClass}>
               홈
             </NavLink>
