@@ -68,7 +68,19 @@ export default function Layout() {
 
       {/* 유튜버(먹세편살)와의 협의에 따라, 이용자가 공식 사이트로 착각하지 않도록 항상 표기한다. */}
       <footer className="bg-stone-200 px-4 py-6 text-center text-xs leading-relaxed text-stone-600">
-        해당 사이트는 먹세편살 님의 팬이 만든 비공식 사이트입니다.
+        <p>해당 사이트는 먹세편살 님의 팬이 만든 비공식 사이트입니다.</p>
+        <p className="mt-1">
+          문의·건의사항은{' '}
+          <a
+            href="https://forms.gle/Pa5GbkFThY42RVY77"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-stone-800"
+          >
+            여기
+          </a>
+          로 남겨 주세요.
+        </p>
       </footer>
     </div>
   )
