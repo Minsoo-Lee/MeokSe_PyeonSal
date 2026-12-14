@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      LC_ALL: C.UTF-8
     # 외부에서 직접 DB 붙어볼 일 없으면 이 포트 매핑은 생략해도 됨
     ports:
       - "127.0.0.1:3307:3306"
@@ -34,7 +35,7 @@ services:
       ALLOWED_EMAILS: ${ALLOWED_EMAILS}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
     ports:
-      - "8082:8082"
+      - "8082:8080"
     depends_on:
       db:
         condition: service_healthy

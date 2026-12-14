@@ -19,13 +19,13 @@ public class CommentService {
     private final UserRepository userRepository;
     private final MenuRepository menuRepository;
 
-    public CommentGetResponse getComment(Long userId, Long menuId) {
+    public CommentGetResponse getComment(Long userId, Long menuId, Long projectId) {
         String content = commentRepository.findContentByUserIdAndMenuId(userId, menuId);
         return new CommentGetResponse(content);
     }
 
     @Transactional
-    public CommentSaveResponse updateComment(Long userId, Long menuId, String content) {
+    public CommentSaveResponse updateComment(Long userId, Long menuId, String content, Long projectId) {
         String trimmedContent = content.trim();
         commentRepository.findByUserIdAndMenuId(userId, menuId).ifPresentOrElse(
                 comment -> comment.updateContent(content),
@@ -39,7 +39,7 @@ public class CommentService {
     }
 
     @Transactional
-    public void deleteComment(Long userId, Long menuId) {
+    public void deleteComment(Long userId, Long menuId, Long projectId) {
         commentRepository.findByUserIdAndMenuId(userId, menuId).ifPresent(
                 commentRepository::delete
         );

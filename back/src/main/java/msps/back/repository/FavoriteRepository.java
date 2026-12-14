@@ -18,7 +18,9 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
             "from Favorite f " +
             "where f.user.id = :userId " +
             "and f.menu.id in :menuIds")
-    List<Long> findMenuIdsByUserIdAndMenuIdIn(Long userId, List<Long> menuIds);
+    List<Long> findMenuIdsByUserIdAndMenuIdIn(
+            Long userId, List<Long> menuIds
+    );
 
     @Query("select f " +
             "from Favorite f " +
@@ -29,6 +31,7 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
     @Query("select f.menu " +
             "from Favorite f " +
             "where f.user.id = :userId " +
+            "and f.menu.project.id = :projectId " +
             "order by f.menu.day asc")
-    Page<Menu> findFavoriteMenusByUserId(Long userId, Pageable pageable);
+    Page<Menu> findFavoriteMenusByUserIdAndProjectId(Long userId, Long projectId, Pageable pageable);
 }

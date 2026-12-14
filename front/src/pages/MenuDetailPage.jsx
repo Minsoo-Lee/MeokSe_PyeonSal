@@ -4,9 +4,12 @@ import { fetchMenuDetail, toggleChecked, toggleFavorite } from '../api/menu'
 import { CheckBadge, CommentBadge, FavoriteBadge } from '../components/RecipeBadgeButtons'
 import CommentModal from '../components/CommentModal'
 import { ingredientTypeRank } from '../utils/ingredientTypeOrder'
+import { useAuth } from '../context/AuthContext'
 
 export default function MenuDetailPage() {
   const { menuId } = useParams()
+  const { user } = useAuth()
+  const projectId = user?.project?.projectId
   const [menu, setMenu] = useState(null)
   const [status, setStatus] = useState('loading') // 'loading' | 'error' | 'done'
   const [commentMenu, setCommentMenu] = useState(null) // 코멘트 모달 대상 (열려 있을 때만 값 있음)
@@ -123,7 +126,7 @@ export default function MenuDetailPage() {
       <div className={`mb-5 lg:items-start ${showThumbnail ? 'lg:grid lg:grid-cols-[1fr_2fr] lg:gap-5' : ''}`}>
         {showThumbnail && (
           <img
-            src={`/thumbnails/${menu.videoId}.jpg`}
+            src={`/thumbnails/${projectId}/${menu.videoId}.jpg`}
             alt={`${menu.name} 썸네일`}
             className="mx-auto mb-5 aspect-[9/16] w-full max-w-[260px] rounded-xl border border-stone-200 bg-stone-100 object-cover lg:mx-0 lg:mb-0 lg:max-w-none"
             onError={(e) => {
@@ -182,7 +185,7 @@ export default function MenuDetailPage() {
             </p>
           </div>
           <img
-            src={`/thumbnails/${menu.videoId}.jpg`}
+            src={`/thumbnails/${projectId}/${menu.videoId}.jpg`}
             alt="원본 영상 썸네일"
             className="h-24 w-40 flex-shrink-0 object-cover"
             onError={(e) => {

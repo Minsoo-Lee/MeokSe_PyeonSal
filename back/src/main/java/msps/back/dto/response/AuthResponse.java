@@ -6,6 +6,11 @@ public record AuthResponse(
         boolean nicknameSet,
         String appVersion,
         String updateNote,
-        String lastSeenVersion
+        String lastSeenVersion,
+        ProjectAuthResponse project
 ) {
+    public record ProjectAuthResponse(
+            Long projectId,
+            String name
+    ) {}
 }

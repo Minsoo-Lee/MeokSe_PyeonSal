@@ -19,13 +19,15 @@ import java.util.stream.Collectors;
 public class CustomOAuth2UserService extends OidcUserService {
 
     private final UserRepository userRepository;
-    private final String allowedEmailsRaw;
+//    private final String allowedEmailsRaw;
 
     public CustomOAuth2UserService(
-            UserRepository userRepository,
-            @Value("${app.auth.allowed-emails}") String allowedEmailsRaw) {
+            UserRepository userRepository
+//            ,
+//            @Value("${app.auth.allowed-emails}") String allowedEmailsRaw
+    ) {
         this.userRepository = userRepository;
-        this.allowedEmailsRaw = allowedEmailsRaw;
+//        this.allowedEmailsRaw = allowedEmailsRaw;
     }
 
     @Override
@@ -33,17 +35,17 @@ public class CustomOAuth2UserService extends OidcUserService {
         OidcUser oidcUser = super.loadUser(userRequest);
 
         String email = oidcUser.getEmail();
-        Set<String> allowedEmails = Arrays.stream(allowedEmailsRaw.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.toSet());
-
-        if (!allowedEmails.contains(email)) {
-            throw new OAuth2AuthenticationException(
-                    new OAuth2Error("not_allowed"),
-                    "허용되지 않은 계정입니다: " + email
-            );
-        }
+//        Set<String> allowedEmails = Arrays.stream(allowedEmailsRaw.split(","))
+//                .map(String::trim)
+//                .filter(s -> !s.isEmpty())
+//                .collect(Collectors.toSet());
+//
+////        if (!allowedEmails.contains(email)) {
+////            throw new OAuth2AuthenticationException(
+////                    new OAuth2Error("not_allowed"),
+////                    "허용되지 않은 계정입니다: " + email
+////            );
+////        }
 
         String googleSub = oidcUser.getSubject();
         User user = userRepository.findByProviderAndProviderId("google", googleSub)

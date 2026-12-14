@@ -19,13 +19,22 @@ DELIMITER $$
 
 CREATE PROCEDURE msps_create_schema(IN target_db VARCHAR(64))
 BEGIN
+    -- 프로젝트(유튜브 재생목록) 목록. menu, users가 project_id로 참조하므로 가장 먼저 만든다.
+    SET @create_project = CONCAT('CREATE TABLE IF NOT EXISTS `', target_db, '`.`project` (
+        `project_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+        `name` VARCHAR(255) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    PREPARE stmt FROM @create_project; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
     SET @create_menu = CONCAT('CREATE TABLE IF NOT EXISTS `', target_db, '`.`menu` (
         `menu_id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+        `project_id` BIGINT NOT NULL,
         `day` INT NOT NULL,
         `name` VARCHAR(255),
         `recipe` TEXT,
         `video_id` VARCHAR(20) NOT NULL,
-        UNIQUE KEY `uk_menu_day` (`day`)
+        UNIQUE KEY `uk_menu_project_day` (`project_id`, `day`),
+        CONSTRAINT `fk_menu_project` FOREIGN KEY (`project_id`) REFERENCES `', target_db, '`.`project` (`project_id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     PREPARE stmt FROM @create_menu; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
@@ -37,11 +46,14 @@ BEGIN
         `provider` VARCHAR(50) NOT NULL,
         `provider_id` VARCHAR(255) NOT NULL,
         `nickname_set` BOOLEAN NOT NULL DEFAULT FALSE,
+        `project_id` BIGINT NULL,
         `last_seen_version` VARCHAR(20) NULL,
         `created_at` DATETIME(6) NULL,
         `updated_at` DATETIME(6) NULL,
         `deleted_at` DATETIME(6) NULL,
-        UNIQUE KEY `uk_users_provider_id` (`provider`, `provider_id`)
+        UNIQUE KEY `uk_users_provider_id` (`provider`, `provider_id`),
+        CONSTRAINT `fk_users_project` FOREIGN KEY (`project_id`) REFERENCES `', target_db, '`.`project` (`project_id`)
+            ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     PREPARE stmt FROM @create_users; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
@@ -117,5 +129,16 @@ DELIMITER ;
 
 CALL msps_create_schema('msps_dev');
 CALL msps_create_schema('msps_prod');
+
+-- 프로젝트 시드. 이름은 클라이언트 인코딩에 영향받지 않도록 16진수(UTF-8)로 넣고, 뜻은 주석으로 남긴다.
+--   1: 10만원으로 한 달 살기 / 2: 30만원으로 두 달 살기(기존 프로젝트) / 3: 100만원으로 100일 살기
+INSERT IGNORE INTO msps_dev.project (project_id, name) VALUES
+    (1, CONVERT(0x3130EBA78CEC9B90EC9CBCEBA19C20ED959C20EB8BAC20EC82B4EAB8B0 USING utf8mb4)),
+    (2, CONVERT(0x3330EBA78CEC9B90EC9CBCEBA19C20EB919020EB8BAC20EC82B4EAB8B0 USING utf8mb4)),
+    (3, CONVERT(0x313030EBA78CEC9B90EC9CBCEBA19C20313030EC9DBC20EC82B4EAB8B0 USING utf8mb4));
+INSERT IGNORE INTO msps_prod.project (project_id, name) VALUES
+    (1, CONVERT(0x3130EBA78CEC9B90EC9CBCEBA19C20ED959C20EB8BAC20EC82B4EAB8B0 USING utf8mb4)),
+    (2, CONVERT(0x3330EBA78CEC9B90EC9CBCEBA19C20EB919020EB8BAC20EC82B4EAB8B0 USING utf8mb4)),
+    (3, CONVERT(0x313030EBA78CEC9B90EC9CBCEBA19C20313030EC9DBC20EC82B4EAB8B0 USING utf8mb4));
 
 DROP PROCEDURE msps_create_schema;

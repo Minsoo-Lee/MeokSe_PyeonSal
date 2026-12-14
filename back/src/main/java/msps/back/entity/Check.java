@@ -5,13 +5,15 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
+import msps.back.entity.base.CreatedTimeBaseEntity;
+import msps.back.entity.base.TimeBaseEntity;
 
 @Slf4j
 @Entity
 @Getter
 @ToString
 @Table(name = "checks")
-public class Check {
+public class Check extends CreatedTimeBaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

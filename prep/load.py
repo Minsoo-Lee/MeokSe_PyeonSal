@@ -1,15 +1,18 @@
 """2단계: 검수된 JSON -> 운영 DB 직접 insert + SQL 파일 export.
 
 사용법:
-    python load.py data/extracted/extracted_20260821_120000.json
+    python load.py data/extracted/extracted_20260821_120000.json --project-id 1
 
 옵션:
+    --project-id N       (필수) 메뉴를 적재할 프로젝트 ID (project 테이블의 project_id)
     --force              needs_review=true 인 항목도 강제로 적재 (기본은 건너뜀)
     --sql-out PATH        export할 SQL 파일 경로 (기본: data/exported_<타임스탬프>.sql)
 
 동작:
     1. JSON에 있는 메뉴들을 순서대로 운영 DB(config의 DB_* 값)에 직접 INSERT
-       - Menu.day 는 UNIQUE 라고 가정 -> 이미 존재하는 day면 건너뜀 (덮어쓰지 않음)
+       - (project_id, day) 는 UNIQUE -> 같은 프로젝트에 이미 존재하는 day면 건너뜀 (덮어쓰지 않음)
+         (다른 프로젝트에 같은 day가 있어도 상관없음)
+       - menu_id 는 DB가 자동 채번 (프로젝트가 여러 개라 day를 menu_id로 쓸 수 없음)
        - Ingredient 는 이름 기준으로 dedupe (이미 있으면 재사용, 없으면 새로 insert)
        - Menu_Ingredient 는 (menu_id, ingredient_id) UNIQUE 라고 가정 -> INSERT IGNORE
     2. 동시에 실제 실행한 것과 동일한 INSERT문을 SQL 파일로도 저장
@@ -39,8 +42,8 @@ THUMBNAIL_CANDIDATES = ["maxresdefault.jpg", "sddefault.jpg", "hqdefault.jpg"]
 MIN_THUMBNAIL_BYTES = 2000
 
 
-def download_thumbnail(video_id: str) -> None:
-    """유튜브 CDN에서 썸네일을 내려받아 docker/thumbnails/{video_id}.jpg로 저장한다.
+def download_thumbnail(video_id: str, project_id: int) -> None:
+    """유튜브 CDN에서 썸네일을 내려받아 docker/thumbnails/{project_id}/{video_id}.jpg로 저장한다.
 
     이미 파일이 있으면 건너뛴다(재실행해도 중복 다운로드 안 함). 실패해도(영상이
     비공개로 바뀌었거나 네트워크 문제 등) 메뉴 적재 자체를 막을 정도는 아니라서,
@@ -50,9 +53,11 @@ def download_thumbnail(video_id: str) -> None:
     if not video_id:
         return
 
-    dest = config.THUMBNAILS_DIR / f"{video_id}.jpg"
+    dest_dir = config.THUMBNAILS_DIR / str(project_id)
+    dest = dest_dir / f"{video_id}.jpg"
     if dest.exists():
         return
+    dest_dir.mkdir(parents=True, exist_ok=True)
 
     for filename in THUMBNAIL_CANDIDATES:
         url = f"https://img.youtube.com/vi/{video_id}/{filename}"
@@ -81,15 +86,6 @@ def get_connection():
         charset="utf8mb4",
         autocommit=False,
     )
-    # menu_id를 day와 동일하게 명시적으로 넣는데, day=0인 메뉴(예: "0일차")가 있을 수 있다.
-    # MySQL은 AUTO_INCREMENT 컬럼에 0을 명시적으로 넣으면 기본적으로 NULL과 똑같이 취급해서
-    # "새로 자동 채번"해버린다 (NO_AUTO_VALUE_ON_ZERO가 세션에 안 걸려 있으면). 그러면 실제
-    # 저장된 menu_id는 0이 아닌 다른 값이 되는데, 아래 코드는 menu_id 변수를 여전히
-    # day(=0)로 쓰고 있어서 menu_ingredient가 엉뚱한(실제로는 존재하지 않는) menu_id=0에
-    # 연결돼버린다. 그래서 day=0인 메뉴만 재료가 하나도 안 뜨는 버그가 났었다.
-    # 세션에 이 모드를 켜두면 0을 "진짜 0"으로 저장해서 day==menu_id 가정이 항상 성립한다.
-    with conn.cursor() as cur:
-        cur.execute("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_AUTO_VALUE_ON_ZERO')")
     return conn
 
 
@@ -100,6 +96,8 @@ def load_ingredient_cache(cursor) -> dict[str, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="검수된 JSON을 DB에 적재하고 SQL로도 export")
+    parser.add_argument("--project-id", type=int, required=True,
+                        help="적재할 프로젝트 ID (예: 1=10만원으로 한 달 살기, 2=30만원으로 두 달 살기)")
     parser.add_argument("json_path", help="extract.py가 만든(그리고 검수한) JSON 파일 경로")
     parser.add_argument("--force", action="store_true", help="needs_review=true 항목도 적재")
     parser.add_argument("--sql-out", default=None, help="export할 SQL 파일 경로")
@@ -120,6 +118,12 @@ def main() -> None:
     conn = get_connection()
     try:
         with conn.cursor() as cursor:
+            cursor.execute("SELECT name FROM project WHERE project_id = %s", (args.project_id,))
+            project_row = cursor.fetchone()
+            if project_row is None:
+                raise SystemExit(f"project_id={args.project_id} 가 project 테이블에 없습니다.")
+            print(f"대상 프로젝트: {args.project_id} ({project_row[0]})")
+
             ingredient_cache = load_ingredient_cache(cursor)
 
             for record in records:
@@ -131,31 +135,40 @@ def main() -> None:
                     continue
 
                 day = record.get("day")
-                cursor.execute("SELECT menu_id FROM menu WHERE day = %s", (day,))
+                cursor.execute(
+                    "SELECT menu_id FROM menu WHERE project_id = %s AND day = %s",
+                    (args.project_id, day),
+                )
                 existing = cursor.fetchone()
                 if existing:
-                    print(f"건너뜀 (이미 존재하는 day={day}): {title}")
+                    print(f"건너뜀 (프로젝트 {args.project_id}에 이미 존재하는 day={day}): {title}")
                     skipped.append(title)
                     continue
 
                 menu_sql = (
-                    "INSERT INTO menu (menu_id, day, name, recipe, video_id) "
+                    "INSERT INTO menu (project_id, day, name, recipe, video_id) "
                     "VALUES (%s, %s, %s, %s, %s)"
                 )
                 menu_params = (
-                    day,
+                    args.project_id,
                     day,
                     record.get("menu_name", ""),
                     record.get("recipe", ""),
                     record.get("video_id", ""),
                 )
                 cursor.execute(menu_sql, menu_params)
-                # menu_id를 day와 동일하게 명시적으로 넣었으므로, auto-increment가 실제로
-                # 채번하지 않아 lastrowid는 신뢰할 수 없다. day를 그대로 사용한다.
-                menu_id = day
-                sql_statements.append(cursor.mogrify(menu_sql, menu_params) + ";")
+                menu_id = cursor.lastrowid
+                # export하는 SQL에는 실제로 채번된 menu_id를 넣어서, 같은 순서로 실행하면
+                # 아래 menu_ingredient가 같은 menu_id에 연결되도록 한다.
+                export_menu_sql = (
+                    "INSERT INTO menu (menu_id, project_id, day, name, recipe, video_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)"
+                )
+                sql_statements.append(
+                    cursor.mogrify(export_menu_sql, (menu_id, *menu_params)) + ";"
+                )
                 inserted_menus += 1
-                download_thumbnail(record.get("video_id", ""))
+                download_thumbnail(record.get("video_id", ""), args.project_id)
 
                 for ing in record.get("ingredients", []):
                     name = (ing.get("name") or "").strip()

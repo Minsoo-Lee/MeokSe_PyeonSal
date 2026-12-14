@@ -31,10 +31,12 @@ public class MenuService {
     private final FavoriteRepository favoriteRepository;
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
+    private final ProjectRepository projectRepository;
 
-    public DailyGetResponse getMenuInfos(int page, int limit, Long userId) {
+    public DailyGetResponse getMenuInfos(int page, int limit, Long userId, Long projectId) {
         Pageable pageable = PageRequest.of(page - 1, limit);
-        Page<Menu> menuPage = menuRepository.findAllByOrderByDayAsc(pageable);
+//         Page<Menu> menuPage = menuRepository.findAllByOrderByDayAsc(pageable);
+        Page<Menu> menuPage = menuRepository.findAllByProject_IdOrderByDayAsc(projectId, pageable);
 
         List<Menu> menus = menuPage.getContent();
         List<Long> menuIds = menus.stream().map(Menu::getId).toList();
@@ -44,7 +46,9 @@ public class MenuService {
         Map<Long, List<String>> ingredientNamesByMenuId = getIngredientNamesByMenuId(ingredients);
 
         Set<Long> checks = new HashSet<>(checkRepository.findMenuIdsByUserIdAndMenuIdIn(userId, menuIds));
-        Set<Long> favorites = new HashSet<>(favoriteRepository.findMenuIdsByUserIdAndMenuIdIn(userId, menuIds));
+        Set<Long> favorites = new HashSet<>(
+                favoriteRepository.
+                        findMenuIdsByUserIdAndMenuIdIn(userId, menuIds));
         Map<Long, String> comments = this.getCommentsById(userId, menuIds);
 
         List<DailyGetResponse.MenuInfo> menuInfos = menus.stream()
@@ -62,18 +66,27 @@ public class MenuService {
         return new DailyGetResponse(menuInfos, (int) menuPage.getTotalElements());
     }
 
+    private static final List<String> TYPE_ORDER = List.of("육류", "해산물", "채소", "곡류", "기타", "양념");
+
+    private static int typeRank(String type) {
+        int idx = TYPE_ORDER.indexOf(type);
+        return idx == -1 ? TYPE_ORDER.size() : idx;
+    }
+
     private static @NonNull Map<Long, List<String>> getIngredientNamesByMenuId(List<MenuIngredient> ingredients) {
-        // menu_id별로 묶고, 양념 제외하고, 이름만 뽑기
-        Map<Long, List<String>> ingredientNamesByMenuId = ingredients.stream()
+        // menu_id별로 묶고, 양념 제외하고, 상세 페이지와 같은 순서(종류 순 → 이름 가나다순)로 이름만 뽑기
+        return ingredients.stream()
                 .filter(mi -> !"양념".equals(mi.getIngredient().getType()))
+                .sorted(Comparator
+                        .comparingInt((MenuIngredient mi) -> typeRank(mi.getIngredient().getType()))
+                        .thenComparing(mi -> mi.getIngredient().getName()))
                 .collect(Collectors.groupingBy(
                         mi -> mi.getMenu().getId(),
                         Collectors.mapping(mi -> mi.getIngredient().getName(), Collectors.toList())
                 ));
-        return ingredientNamesByMenuId;
     }
 
-    public DailyDetailGetResponse getMenuDetail(Long userId, Long menuId) {
+    public DailyDetailGetResponse getMenuDetail(Long userId, Long menuId, Long projectId) {
         // IngredientInfo 구하기
         List<MenuIngredient> menuIngredients =
                 menuIngredientRepository.findMenuIngredientsByMenuId(menuId);
@@ -90,12 +103,18 @@ public class MenuService {
 
         // page 구하기
         Menu menu = menuRepository.findById(menuId).orElseThrow(RuntimeException::new);
-        int count = menuRepository.countByDayLessThan(menu.getDay());
+        // int count = menuRepository.countByDayLessThan(menu.getDay());
+        int count = menuRepository.countByProject_IdAndDayLessThan(projectId, menu.getDay());
         int page = (count / PAGE_SIZE) + 1;
 
         // 이전/다음 메뉴 (day 기준. 0일차 준비 레시피도 순환에 포함)
-        Menu prevMenu = menuRepository.findFirstByDayLessThanOrderByDayDesc(menu.getDay()).orElse(null);
-        Menu nextMenu = menuRepository.findFirstByDayGreaterThanOrderByDayAsc(menu.getDay()).orElse(null);
+//        Menu prevMenu = menuRepository.findFirstByDayLessThanOrderByDayDesc(menu.getDay()).orElse(null);
+        Menu prevMenu = menuRepository.
+                findFirstByProject_IdAndDayLessThanOrderByDayDesc(projectId, menu.getDay()).orElse(null);
+//        Menu nextMenu = menuRepository.findFirstByDayGreaterThanOrderByDayAsc(menu.getDay()).orElse(null);
+        Menu nextMenu = menuRepository.
+                findFirstByProject_IdAndDayGreaterThanOrderByDayAsc(projectId, menu.getDay()).orElse(null);
+
         Long prevMenuId = prevMenu != null ? prevMenu.getId() : null;
         Integer prevDay = prevMenu != null ? prevMenu.getDay() : null;
         String prevName = prevMenu != null ? prevMenu.getName() : null;
@@ -130,8 +149,8 @@ public class MenuService {
                 : String.valueOf(value);
     }
 
-    public List<AllMenuIngredientsGetResponse> getAllData(Long userId) {
-        List<MenuIngredient> allMI = menuIngredientRepository.findAllWithMenuAndIngredient();
+    public List<AllMenuIngredientsGetResponse> getAllData(Long userId, Long projectId) {
+        List<MenuIngredient> allMI = menuIngredientRepository.findAllWithMenuAndIngredient(projectId);
 
         List<Long> menuIds = allMI.stream()
                 .map(mi -> mi.getMenu().getId())
@@ -184,7 +203,7 @@ public class MenuService {
         );
     }
 
-    public boolean addCheck(Long menuId, Long userId) {
+    public boolean addCheck(Long menuId, Long userId, Long projectId) {
         try {
             Optional<Check> existing = checkRepository.findByUserIdAndMenuId(userId, menuId);
             if (existing.isPresent()) {
@@ -202,7 +221,7 @@ public class MenuService {
         }
     }
 
-    public boolean addFavorite(Long menuId, Long userId) {
+    public boolean addFavorite(Long menuId, Long userId, Long projectId) {
         try {
             Optional<Favorite> existing = favoriteRepository.findByUserIdAndMenuId(userId, menuId);
             if (existing.isPresent()) {
@@ -220,9 +239,9 @@ public class MenuService {
         }
     }
 
-    public FavoritesGetResponse getFavoriteMenuInfos(int page, int limit, Long userId) {
+    public FavoritesGetResponse getFavoriteMenuInfos(int page, int limit, Long userId, Long projectId) {
         Pageable pageable = PageRequest.of(page - 1, limit);
-        Page<Menu> menuPage = favoriteRepository.findFavoriteMenusByUserId(userId, pageable);
+        Page<Menu> menuPage = favoriteRepository.findFavoriteMenusByUserIdAndProjectId(userId, projectId, pageable);
 
         List<Menu> menus = menuPage.getContent();
         List<Long> menuIds = menus.stream().map(Menu::getId).toList();

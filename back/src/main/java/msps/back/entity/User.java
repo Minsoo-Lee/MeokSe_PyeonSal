@@ -27,6 +27,11 @@ public class User extends TimeBaseEntity {
     @Setter
     private boolean nicknameSet;
 
+    @Setter
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "project_id")
+    private Project project;
+
     // 업데이트 배너를 마지막으로 확인(닫기)했을 때의 앱 버전. null이면 아직 한 번도 안 본 것.
     @Setter
     private String lastSeenVersion;
@@ -46,5 +51,14 @@ public class User extends TimeBaseEntity {
     public void completeSignup(String name) {
         this.name = name;
         this.nicknameSet = true;
+    }
+
+    public Long assignProject(Project project) {
+        this.project = project;
+        return project.getId();
+    }
+
+    public Long getProjectId() {
+        return this.project == null ? null : this.project.getId();
     }
 }
